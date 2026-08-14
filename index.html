@@ -1,0 +1,292 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Descargador de Música</title>
+    <style>
+        body {
+            font-family: system-ui, -apple-system, sans-serif;
+            background-color: #F3F4F6;
+            color: #1F2937;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            margin: 0;
+            padding: 20px;
+            box-sizing: border-box;
+        }
+
+        .card {
+            background-color: #FFFFFF;
+            padding: 30px;
+            border-radius: 16px;
+            box-shadow: 0 10px 25px rgba(0, 0, 0, 0.05);
+            width: 100%;
+            max-width: 450px;
+            text-align: center;
+        }
+
+        h2 { margin-top: 0; margin-bottom: 20px; }
+        .input-group { margin-bottom: 20px; }
+
+        input {
+            width: 100%;
+            padding: 14px;
+            border: 2px solid #E5E7EB;
+            border-radius: 8px;
+            font-size: 16px;
+            box-sizing: border-box;
+            outline: none;
+            transition: border-color 0.2s;
+        }
+
+        input:focus { border-color: #4F46E5; }
+
+        button {
+            width: 100%;
+            background-color: #4F46E5;
+            color: white;
+            border: none;
+            padding: 14px;
+            border-radius: 8px;
+            font-size: 16px;
+            font-weight: bold;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+
+        button:hover:not(:disabled) { opacity: 0.9; }
+
+        button:disabled {
+            background-color: #D1D5DB;
+            color: #9CA3AF;
+            cursor: not-allowed;
+        }
+
+        .preview-area {
+            display: none;
+            margin-top: 20px;
+            padding-top: 20px;
+            border-top: 1px solid #E5E7EB;
+        }
+
+        .thumbnail {
+            width: 100%;
+            border-radius: 8px;
+            margin-bottom: 10px;
+            background-color: #E5E7EB;
+            height: 180px;
+            object-fit: cover;
+        }
+
+        .video-title {
+            font-size: 14px;
+            font-weight: 500;
+            margin: 0;
+            color: #1F2937;
+        }
+
+        .progress-wrapper {
+            display: none;
+            margin-top: 20px;
+        }
+
+        .progress-bar-bg {
+            background-color: #E5E7EB;
+            height: 8px;
+            border-radius: 4px;
+            overflow: hidden;
+            width: 100%;
+        }
+
+        .progress-fill {
+            background-color: #4F46E5;
+            height: 100%;
+            width: 0%;
+            transition: width 0.3s ease;
+        }
+
+        .status-text {
+            font-size: 13px;
+            color: #6B7280;
+            margin-top: 8px;
+            display: block;
+            font-weight: bold;
+        }
+    </style>
+</head>
+<body>
+
+    <div class="card">
+        <h2>Descargar Música</h2>
+        
+        <div class="input-group">
+            <input type="url" id="ytUrl" placeholder="Pega el enlace de YouTube aquí" autocomplete="off">
+        </div>
+
+        <div class="input-group">
+            <input type="text" id="fileName" placeholder="Nombre para guardar (Ej: Los Piojos)" autocomplete="off">
+        </div>
+        
+        <!-- Al especificar type="button" evitamos rotundamente que la página se reinicie -->
+        <button type="button" id="downloadBtn" disabled>Faltan datos...</button>
+
+        <div class="preview-area" id="previewArea">
+            <img id="thumbnail" class="thumbnail" src="" alt="Vista previa del video">
+            <p id="videoTitle" class="video-title">Esperando enlace...</p>
+        </div>
+
+        <div class="progress-wrapper" id="progressWrapper">
+            <div class="progress-bar-bg">
+                <div class="progress-fill" id="progressFill"></div>
+            </div>
+            <span class="status-text" id="statusText">Iniciando...</span>
+        </div>
+    </div>
+
+<script>
+        document.addEventListener("DOMContentLoaded", function() {
+            const urlInput = document.getElementById('ytUrl');
+            const nameInput = document.getElementById('fileName');
+            const downloadBtn = document.getElementById('downloadBtn');
+            const previewArea = document.getElementById('previewArea');
+            const thumbnail = document.getElementById('thumbnail');
+            const videoTitle = document.getElementById('videoTitle');
+            const progressWrapper = document.getElementById('progressWrapper');
+            const progressFill = document.getElementById('progressFill');
+            const statusText = document.getElementById('statusText');
+
+            let descargaExitosa = false;
+            // Nueva variable para bloquear todo mientras YouTube se "enfría"
+            let enEspera = false; 
+
+            function obtenerIdYouTube(url) {
+                const regex = /(?:youtube\.com\/(?:[^\/]+\/.+\/|(?:v|e(?:mbed)?)\/|.*[?&]v=)|youtu\.be\/)([^"&?\/\s]{11})/i;
+                const match = url.match(regex);
+                return match ? match[1] : null;
+            }
+
+            function validarCampos() {
+                // Si estamos en tiempo de espera, no habilitamos el botón bajo ninguna circunstancia
+                if (enEspera) return; 
+
+                const url = urlInput.value.trim();
+                const nombre = nameInput.value.trim();
+                const videoId = obtenerIdYouTube(url);
+
+                if (descargaExitosa) {
+                    progressWrapper.style.display = 'none';
+                    progressFill.style.width = '0%';
+                    descargaExitosa = false;
+                }
+
+                if (videoId) {
+                    previewArea.style.display = 'block';
+                    thumbnail.src = 'https://img.youtube.com/vi/' + videoId + '/hqdefault.jpg';
+                    
+                    if (nombre === "") {
+                        videoTitle.innerText = "Video detectado. Falta el nombre.";
+                    } else {
+                        videoTitle.innerText = "¡Todo listo para descargar!";
+                    }
+                } else {
+                    previewArea.style.display = 'none';
+                }
+
+                if (videoId && nombre !== "") {
+                    downloadBtn.disabled = false;
+                    downloadBtn.innerText = "Descargar Canción";
+                } else {
+                    downloadBtn.disabled = true;
+                    downloadBtn.innerText = "Faltan datos...";
+                }
+            }
+
+            urlInput.addEventListener('input', validarCampos);
+            nameInput.addEventListener('input', validarCampos);
+
+            downloadBtn.addEventListener('click', function(e) {
+                e.preventDefault();
+
+                const url = urlInput.value.trim();
+                const nombre = nameInput.value.trim();
+
+                downloadBtn.disabled = true;
+                progressWrapper.style.display = 'block';
+                statusText.innerText = "Descargando audio en el servidor (aguardá un momento)...";
+                progressFill.style.width = '50%';
+
+                fetch('http://localhost:5000/descargar', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ url: url })
+                })
+                .then(response => {
+                    if (!response.ok) throw new Error('Error al descargar en el servidor');
+                    statusText.innerText = "Transfiriendo archivo a tu navegador...";
+                    progressFill.style.width = '80%';
+                    return response.blob();
+                })
+                .then(blob => {
+                    const urlObj = window.URL.createObjectURL(blob);
+                    const a = document.createElement('a');
+                    a.style.display = 'none';
+                    a.href = urlObj;
+                    a.download = nombre + ".mp4"; 
+                    document.body.appendChild(a);
+                    
+                    a.click(); 
+                    
+                    setTimeout(() => {
+                        window.URL.revokeObjectURL(urlObj);
+                        document.body.removeChild(a);
+                    }, 2000);
+
+                    progressFill.style.width = '100%';
+                    statusText.innerText = "¡Listo! Canción descargada exitosamente.";
+                    
+                    // ==========================================
+                    // SISTEMA DE ESPERA (COOLDOWN) PARA YOUTUBE
+                    // ==========================================
+                    enEspera = true;
+                    let segundosRestantes = 12; // 12 segundos para engañar al Anti-Bot
+                    
+                    const intervalo = setInterval(() => {
+                        downloadBtn.innerText = `Evitando bloqueo de YouTube... Esperá ${segundosRestantes}s`;
+                        segundosRestantes--;
+                        
+                        if (segundosRestantes < 0) {
+                            clearInterval(intervalo);
+                            enEspera = false;
+                            descargaExitosa = true;
+                            validarCampos(); // Revisa si ella ya pegó otra canción mientras esperaba
+                        }
+                    }, 1000);
+
+                })
+                .catch(error => {
+                    // Si YouTube nos bloquea (Error 403), metemos una espera corta automática
+                    enEspera = true;
+                    let segundosRestantes = 6;
+                    progressFill.style.width = '0%';
+                    
+                    const intervaloError = setInterval(() => {
+                        statusText.innerText = "YouTube retrasó la petición. Esperando...";
+                        downloadBtn.innerText = `Reintentando en ${segundosRestantes}s...`;
+                        segundosRestantes--;
+                        
+                        if (segundosRestantes < 0) {
+                            clearInterval(intervaloError);
+                            enEspera = false;
+                            validarCampos(); // Vuelve a habilitar el botón para que intente de nuevo
+                            statusText.innerText = "¡Listo para intentar de nuevo!";
+                        }
+                    }, 1000);
+                });
+            });
+        });
+    </script>
+</body>
+</html>
